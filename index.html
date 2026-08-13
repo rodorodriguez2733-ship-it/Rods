@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="EMA'S BARBER">
+<link rel="manifest" href="manifest.webmanifest">
+<title>EMA'S BARBER Agenda</title>
+<style>
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,Arial;background:#fff;color:#222}
+header{position:sticky;top:0;background:#fff;border-bottom:1px solid #ccc;padding:10px;z-index:5}
+.logo{text-align:center;font-weight:900;font-size:26px;color:#d71920}
+.logo span{display:block;color:#222;font-size:15px;letter-spacing:7px;border-top:4px solid #29235c;border-bottom:4px solid #29235c;width:max-content;margin:auto}
+.toolbar{display:flex;gap:8px;align-items:center;margin-top:10px}
+.toolbar button{padding:8px 10px;border:1px solid #ccc;background:#fff;border-radius:9px}
+#week{flex:1;text-align:center;font-weight:700;font-size:13px}
+.wrap{overflow:auto;height:calc(100vh - 116px)}
+table{border-collapse:separate;border-spacing:0;min-width:820px;width:100%;table-layout:fixed}
+th,td{border-right:1px solid #cfd3d8;border-bottom:1px solid #cfd3d8}
+th{position:sticky;top:0;background:#f8f8f8;height:42px;z-index:3}
+th:first-child,td:first-child{position:sticky;left:0;background:#eee;z-index:2;width:74px}
+td{height:32px}
+td.time{text-align:center;font-size:11px;font-weight:700}
+tr.hour td{border-top:2px solid #555}
+.barber{width:95%;border:0;background:transparent;text-align:center;font-weight:700}
+.slot{padding:2px;vertical-align:top}
+.appt{background:#eef6ff;border-left:4px solid #0a84ff;border-radius:5px;padding:4px;font-size:11px;min-height:25px}
+.appt b{display:block;font-size:12px}
+.fab{position:fixed;right:18px;bottom:22px;width:56px;height:56px;border-radius:50%;border:0;background:#0a84ff;color:#fff;font-size:30px}
+dialog{border:0;border-radius:16px;width:min(90vw,430px);padding:0}
+form{padding:18px}
+input,select,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #ccc;border-radius:9px;font-size:16px}
+label{display:block;font-size:12px;font-weight:700;margin:9px 0 4px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.actions button{padding:9px 12px;border-radius:9px;border:1px solid #ccc;background:#fff}
+.actions .save{background:#0a84ff;color:#fff;border-color:#0a84ff}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">EMA'S <span>BARBER</span></div>
+<div class="toolbar">
+<button id="prev">‹</button><div id="week"></div><button id="next">›</button>
+</div>
+</header>
+<div class="wrap">
+<table><thead><tr id="head"><th>HORA</th></tr></thead><tbody id="body"></tbody></table>
+</div>
+<button class="fab" id="new">+</button>
+
+<dialog id="dlg">
+<form id="form">
+<h2 id="title">Nueva cita</h2>
+<div class="row">
+<div><label>Fecha</label><input id="date" type="date" required></div>
+<div><label>Hora</label><input id="time" type="time" step="900" required></div>
+</div>
+<label>Barbero / silla</label><select id="barber"></select>
+<label>Cliente</label><input id="client" required>
+<div class="row">
+<div><label>Teléfono</label><input id="phone" type="tel"></div>
+<div><label>Servicio</label><input id="service"></div>
+</div>
+<label>Notas</label><textarea id="notes"></textarea>
+<div class="actions">
+<button type="button" id="del" style="display:none;color:#c00">Eliminar</button>
+<button type="button" id="cancel">Cancelar</button>
+<button class="save">Guardar</button>
+</div>
+</form>
+</dialog>
+
+<script>
+const BK='emas_barbers',AK='emas_appts';
+let barbers=JSON.parse(localStorage.getItem(BK)||'["Barbero 1","Barbero 2","Barbero 3","Barbero 4"]');
+let appts=JSON.parse(localStorage.getItem(AK)||'{}'),editing=null;
+let monday=startWeek(new Date());
+
+function startWeek(d){d=new Date(d);d.setHours(0,0,0,0);let x=d.getDay();d.setDate(d.getDate()+(x===0?-6:1-x));return d}
+function ymd(d){return d.toISOString().slice(0,10)}
+function k(d,t,b){return d+'|'+t+'|'+b}
+function esc(s){return String(s||'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+function save(){localStorage.setItem(AK,JSON.stringify(appts))}
+function render(){
+ document.getElementById('week').textContent='SEMANA DEL '+monday.toLocaleDateString('es-PR',{day:'numeric',month:'short',year:'numeric'});
+ let head=document.getElementById('head');head.innerHTML='<th>HORA</th>';
+ barbers.forEach((b,i)=>{let th=document.createElement('th'),inp=document.createElement('input');inp.className='barber';inp.value=b;inp.onchange=e=>{barbers[i]=e.target.value||('Barbero '+(i+1));localStorage.setItem(BK,JSON.stringify(barbers));sync()};th.appendChild(inp);head.appendChild(th)});
+ sync();
+ let body=document.getElementById('body');body.innerHTML='';
+ let date=ymd(monday);
+ for(let h=5;h<=18;h++)for(let m=0;m<60;m+=15){
+   let tr=document.createElement('tr');if(m===0)tr.className='hour';
+   let tt=document.createElement('td');tt.className='time';let dh=h>12?h-12:h,ap=h<12?'A.M.':'P.M.';tt.innerHTML=m===0?dh+':00<br>'+ap:':'+String(m).padStart(2,'0');tr.appendChild(tt);
+   let time=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');
+   barbers.forEach((_,i)=>{let td=document.createElement('td');td.className='slot';let key=k(date,time,i),a=appts[key];if(a)td.innerHTML='<div class="appt"><b>'+esc(a.client)+'</b>'+esc(a.service)+(a.phone?'<br>'+esc(a.phone):'')+'</div>';td.onclick=()=>openDlg(date,time,i,key);tr.appendChild(td)});
+   body.appendChild(tr)
+ }
+}
+function sync(){let s=document.getElementById('barber');let old=s.value;s.innerHTML='';barbers.forEach((b,i)=>{let o=document.createElement('option');o.value=i;o.textContent=b;s.appendChild(o)});if(old!=='')s.value=old}
+function openDlg(date,time,b,key){
+ editing=appts[key]?key:null;let a=editing?appts[key]:{};
+ title.textContent=editing?'Editar cita':'Nueva cita';document.getElementById('date').value=date;document.getElementById('time').value=time;barber.value=b;client.value=a.client||'';phone.value=a.phone||'';service.value=a.service||'';notes.value=a.notes||'';del.style.display=editing?'inline-block':'none';dlg.showModal()
+}
+form.onsubmit=e=>{e.preventDefault();let nk=k(date.value,time.value,Number(barber.value));if(editing&&editing!==nk)delete appts[editing];appts[nk]={client:client.value.trim(),phone:phone.value.trim(),service:service.value.trim(),notes:notes.value.trim()};save();dlg.close();render()}
+cancel.onclick=()=>dlg.close();
+del.onclick=()=>{if(editing&&confirm('¿Eliminar esta cita?')){delete appts[editing];save();dlg.close();render()}}
+new.onclick=()=>openDlg(ymd(monday),'09:00',0,'');
+prev.onclick=()=>{monday.setDate(monday.getDate()-7);render()}
+next.onclick=()=>{monday.setDate(monday.getDate()+7);render()}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();
+</script>
+</body>
+</html>

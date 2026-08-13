@@ -1,0 +1,14 @@
+EMA'S BARBER - Agenda para iPhone
+
+Funciones:
+- Horario de 5:00 A.M. a 6:45 P.M. cada 15 minutos.
+- 4 columnas editables para barberos o sillas.
+- Crear, editar y eliminar citas.
+- Cliente, teléfono, servicio y notas.
+- Guarda las citas localmente en el iPhone.
+- Cambiar de semana.
+
+Para instalar como app:
+1. Publica estos archivos en un sitio HTTPS.
+2. Ábrelo en Safari en el iPhone.
+3. Compartir > Añadir a pantalla de inicio.
